@@ -1,0 +1,184 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+2 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+3 0 obj
+<< /Length 3589 >>
+stream
+BT
+/F2 18 Tf
+1 0 0 1 54 784 Tm (CRONK - NASC) Tj
+/F1 10.5 Tf
+1 0 0 1 54 754 Tm (Escrow de ADA en Cardano. El contrato custodia el pago. Ninguna de las dos partes puede) Tj
+1 0 0 1 54 739.5 Tm (moverlo fuera de las reglas que quedaron escritas en el UTxO.) Tj
+1 0 0 1 54 717 Tm (NASC es la l\355nea comercial de CRONK: el mismo protocolo, ofrecido a negocios que necesitan) Tj
+1 0 0 1 54 702.5 Tm (un pago condicionado sin abrir una cuenta de custodia. El validador que est\341 en este) Tj
+1 0 0 1 54 688 Tm (repositorio no cobra comisi\363n. Cualquier ingreso descrito aqu\355 es un modelo futuro, no un) Tj
+1 0 0 1 54 673.5 Tm (flujo que el contrato ejecute hoy.) Tj
+/F2 13 Tf
+1 0 0 1 54 645 Tm (Qu\351 es) Tj
+/F1 10.5 Tf
+1 0 0 1 54 620 Tm (CRONK bloquea ADA en un validador Plutus V3. El datum fija qui\351n paga, qui\351n cobra, cu\341nto,) Tj
+1 0 0 1 54 605.5 Tm (hasta cu\341ndo y la regla. Antes del vencimiento el ADA sale solo hacia el beneficiario. A) Tj
+1 0 0 1 54 591 Tm (partir del vencimiento vuelve solo al depositante.) Tj
+1 0 0 1 54 568.5 Tm (Hay dos reglas. En la aprobaci\363n, el pagador firma la liberaci\363n. En el c\363digo, quien) Tj
+1 0 0 1 54 554 Tm (presenta el secreto cuyo blake2b-256 coincide con el datum cobra, y el destino sigue siendo) Tj
+1 0 0 1 54 539.5 Tm (el beneficiario. No hay \341rbitro dentro del contrato.) Tj
+/F2 13 Tf
+1 0 0 1 54 511 Tm (Qu\351 problema resuelve) Tj
+/F1 10.5 Tf
+1 0 0 1 54 486 Tm (Un pago por transferencia deja el dinero en la wallet de una de las dos personas antes de) Tj
+1 0 0 1 54 471.5 Tm (que el trabajo est\351 aceptado. Quien lo recibi\363 puede no entregarlo. Quien todav\355a no lo) Tj
+1 0 0 1 54 457 Tm (envi\363 puede desaparecer. Un escrow bancario o una pasarela resuelve eso con una empresa en) Tj
+1 0 0 1 54 442.5 Tm (el medio: esa empresa ve el saldo, puede retenerlo y cobra por estar en el camino.) Tj
+1 0 0 1 54 420 Tm (CRONK deja el saldo en un UTxO. El ledger rechaza un destino distinto, un importe menor y un) Tj
+1 0 0 1 54 405.5 Tm (gasto fuera de plazo. No hay base de datos que actualizar para \223liberar\224 el pago.) Tj
+/F2 13 Tf
+1 0 0 1 54 377 Tm (C\363mo funciona) Tj
+/F1 10.5 Tf
+1 0 0 1 54 352 Tm (1. El pagador conecta una wallet CIP-30 y firma el bloqueo.) Tj
+1 0 0 1 54 337.5 Tm (2. El ADA queda en la direcci\363n del script, con el acuerdo en el datum.) Tj
+1 0 0 1 54 323 Tm (3. Antes del vencimiento se libera por firma o se cobra con el c\363digo.) Tj
+1 0 0 1 54 308.5 Tm (4. Si el plazo pasa, el pagador recupera el ADA en su direcci\363n.) Tj
+1 0 0 1 54 294 Tm (5. La interfaz llama confirmado solo cuando el proveedor ve la transacci\363n en un bloque.) Tj
+1 0 0 1 54 271.5 Tm (La firma de la wallet no es la confirmaci\363n. Una transacci\363n enviada y todav\355a fuera de un) Tj
+1 0 0 1 54 257 Tm (bloque no cuenta como fondos liberados.) Tj
+/F2 13 Tf
+1 0 0 1 54 228.5 Tm (Por qu\351 Cardano) Tj
+/F1 10.5 Tf
+1 0 0 1 54 203.5 Tm (El modelo eUTxO hace que el estado del pago sea el output, no un saldo en un servidor. El) Tj
+1 0 0 1 54 189 Tm (script viaja con el gasto. Las comisiones de red son predecibles y no dependen de un precio) Tj
+1 0 0 1 54 174.5 Tm (de gas que se dispara a mitad de la firma. El datum y el redeemer son p\372blicos: las dos) Tj
+1 0 0 1 54 160 Tm (partes pueden leer la regla sin pedirle permiso a CRONK.) Tj
+/F2 13 Tf
+1 0 0 1 54 131.5 Tm (Diferencia frente a un pago tradicional) Tj
+/F1 10.5 Tf
+1 0 0 1 54 106.5 Tm (? Transferencia o pasarela ? CRONK) Tj
+1 0 0 1 54 92 Tm (Qui\351n custodia ? Una persona o una empresa ? El UTxO, bajo el validador) Tj
+ET
+endstream
+endobj
+4 0 obj
+<< /Length 3769 >>
+stream
+BT
+/F1 10.5 Tf
+1 0 0 1 54 790 Tm (Qui\351n puede cambiar el destino ? Quien tiene las claves de esa cuenta ? Nadie, sin gastar el) Tj
+1 0 0 1 54 775.5 Tm (UTxO dentro de las reglas) Tj
+1 0 0 1 54 761 Tm (Comisi\363n del protocolo ? La cobra la pasarela ? Hoy ninguna. El contrato no descuenta un fee) Tj
+1 0 0 1 54 746.5 Tm (Prueba del pago ? Extracto de la empresa ? Transacci\363n en un bloque de Cardano) Tj
+1 0 0 1 54 732 Tm (Cuenta que abrir ? A menudo s\355 ? Una wallet que la persona ya controla) Tj
+1 0 0 1 54 709.5 Tm (La red igual cobra su fee de transacci\363n. Eso no es un ingreso de CRONK.) Tj
+/F2 13 Tf
+1 0 0 1 54 681 Tm (Casos de uso) Tj
+/F1 10.5 Tf
+1 0 0 1 54 656 Tm (? Un trabajo freelance: el cliente bloquea el ADA y lo libera cuando acepta la entrega, o lo) Tj
+1 0 0 1 54 641.5 Tm (recupera si el plazo vence.) Tj
+1 0 0 1 54 627 Tm (? Un marketplace de dos partes: el vendedor cobra con un c\363digo que el comprador entrega al) Tj
+1 0 0 1 54 612.5 Tm (recibir el bien. El c\363digo no prueba el hecho f\355sico; prueba que quien cobra conoce el) Tj
+1 0 0 1 54 598 Tm (secreto. El ADA no puede desviarse a una tercera direcci\363n.) Tj
+1 0 0 1 54 583.5 Tm (? Un hito de un proyecto: un escrow por etapa, cada uno con su vencimiento.) Tj
+1 0 0 1 54 561 Tm (No sustituye un juicio ni un or\341culo. Si las dos partes no se ponen de acuerdo antes del) Tj
+1 0 0 1 54 546.5 Tm (vencimiento, el pagador de una aprobaci\363n puede recuperar los fondos. Esa es una regla) Tj
+1 0 0 1 54 532 Tm (deliberada, no un fallo escondido.) Tj
+/F2 13 Tf
+1 0 0 1 54 503.5 Tm (P\372blico) Tj
+/F1 10.5 Tf
+1 0 0 1 54 478.5 Tm (Personas y equipos peque\361os que ya usan Cardano y necesitan condicionar un pago en ADA sin) Tj
+1 0 0 1 54 464 Tm (entregar la custodia a un tercero. En la l\355nea NASC, el siguiente p\372blico es un negocio que) Tj
+1 0 0 1 54 449.5 Tm (quiere ofrecer ese flujo a sus clientes: un estudio, un marketplace o una plataforma de) Tj
+1 0 0 1 54 435 Tm (encargos.) Tj
+1 0 0 1 54 412.5 Tm (No es un producto para quien necesita custodia fiduciaria, stablecoins o un \341rbitro) Tj
+1 0 0 1 54 398 Tm (on-chain. Esas piezas no est\341n en el validador.) Tj
+/F2 13 Tf
+1 0 0 1 54 369.5 Tm (Modelo de negocio) Tj
+/F1 10.5 Tf
+1 0 0 1 54 344.5 Tm (El contrato actual es el riel. No retiene un porcentaje. Cobrar una comisi\363n dentro de la) Tj
+1 0 0 1 54 330 Tm (transacci\363n exigir\355a otro validador, otra direcci\363n y una migraci\363n de los UTxO. No se) Tj
+1 0 0 1 54 315.5 Tm (presenta como si ya existiera.) Tj
+1 0 0 1 54 293 Tm (CRONK - NASC se sostiene, cuando haya usuarios, por el servicio alrededor del riel:) Tj
+1 0 0 1 54 270.5 Tm (? Suscripci\363n de un negocio que quiere el checkout con su marca, soporte y un entorno de) Tj
+1 0 0 1 54 256 Tm (preprod para probar.) Tj
+1 0 0 1 54 241.5 Tm (? Integraci\363n asistida: ayudar a un equipo a desplegar su propia copia del validador y a) Tj
+1 0 0 1 54 227 Tm (leer el blueprint.) Tj
+1 0 0 1 54 212.5 Tm (? M\341s adelante, y solo con un contrato nuevo, una comisi\363n expl\355cita y visible en el datum.) Tj
+1 0 0 1 54 198 Tm (Hasta que ese contrato exista y est\351 desplegado, el ingreso por fee on-chain es cero.) Tj
+1 0 0 1 54 175.5 Tm (No hay clientes, precios cerrados ni facturaci\363n en este repositorio. No se inventan cifras.) Tj
+/F2 13 Tf
+1 0 0 1 54 147 Tm (C\363mo podr\355a generar ingresos) Tj
+/F1 10.5 Tf
+1 0 0 1 54 122 Tm (1. Plan para equipos que usan la interfaz y quieren un proveedor, alertas de vencimiento y) Tj
+1 0 0 1 54 107.5 Tm (acompa\361amiento. El plan se cobra fuera de la cadena.) Tj
+1 0 0 1 54 93 Tm (2. Licencia de la interfaz de marca blanca. El ADA sigue yendo al beneficiario del datum, no) Tj
+1 0 0 1 54 78.5 Tm (a una tesorer\355a de CRONK.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Length 1875 >>
+stream
+BT
+/F1 10.5 Tf
+1 0 0 1 54 790 Tm (3. Comisi\363n on-chain en una versi\363n posterior, publicada como un script distinto, con el) Tj
+1 0 0 1 54 775.5 Tm (porcentaje escrito en el datum para que las dos partes lo vean antes de firmar.) Tj
+1 0 0 1 54 753 Tm (Mientras el hash del script siga siendo el de esta versi\363n, ninguno de esos tres caminos) Tj
+1 0 0 1 54 738.5 Tm (toca el ADA bloqueado.) Tj
+/F2 13 Tf
+1 0 0 1 54 710 Tm (Evoluci\363n) Tj
+/F1 10.5 Tf
+1 0 0 1 54 685 Tm (? Ejecutar el flujo completo en un devnet Yaci \(hace falta Linux o una distro WSL2; esta) Tj
+1 0 0 1 54 670.5 Tm (m\341quina Windows no lo tiene\).) Tj
+1 0 0 1 54 656 Tm (? Anclar el validador en preprod con una transacci\363n real de testnet, y publicar ese hash) Tj
+1 0 0 1 54 641.5 Tm (solo despu\351s de verlo en un bloque.) Tj
+1 0 0 1 54 627 Tm (? Probar la firma con Lace, Eternl, Nami y Typhon. Hoy la detecci\363n CIP-30 est\341 escrita y no) Tj
+1 0 0 1 54 612.5 Tm (se ejecut\363 una firma.) Tj
+1 0 0 1 54 598 Tm (? A\361adir el cobro por c\363digo a la prueba de integraci\363n. Hoy esa prueba, cuando hay indexer,) Tj
+1 0 0 1 54 583.5 Tm (cubre aprobaci\363n, liberaci\363n y reembolso.) Tj
+1 0 0 1 54 569 Tm (? Valorar un cliente Koios. Mesh 2.0.1 no lo trae.) Tj
+1 0 0 1 54 554.5 Tm (? Reci\351n despu\351s, si el uso lo pide, un validador con comisi\363n expl\355cita. Eso cambia la) Tj
+1 0 0 1 54 540 Tm (direcci\363n. Los UTxO anteriores no se mudan solos.) Tj
+/F2 13 Tf
+1 0 0 1 54 511.5 Tm (Qu\351 no afirma este pitch) Tj
+/F1 10.5 Tf
+1 0 0 1 54 486.5 Tm (No hay despliegue en preprod. No hay transacci\363n de mainnet. No hay auditor\355a profesional.) Tj
+1 0 0 1 54 472 Tm (No hay equipo declarado en el repositorio. Las direcciones del script que figuran en el) Tj
+1 0 0 1 54 457.5 Tm (README est\341n calculadas a partir del c\363digo; no demuestran fondos bloqueados.) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Pages /Kids [7 0 R 8 0 R 9 0 R] /Count 3 >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 6 0 R /MediaBox [0 0 595 842] /Contents 3 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+8 0 obj
+<< /Type /Page /Parent 6 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+9 0 obj
+<< /Type /Page /Parent 6 0 R /MediaBox [0 0 595 842] /Contents 5 0 R /Resources << /Font << /F1 1 0 R /F2 2 0 R >> >> >>
+endobj
+10 0 obj
+<< /Type /Catalog /Pages 6 0 R >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000106 00000 n 
+0000000208 00000 n 
+0000003849 00000 n 
+0000007670 00000 n 
+0000009597 00000 n 
+0000009666 00000 n 
+0000009802 00000 n 
+0000009938 00000 n 
+0000010074 00000 n 
+trailer
+<< /Size 11 /Root 10 0 R >>
+startxref
+10124
+%%EOF
