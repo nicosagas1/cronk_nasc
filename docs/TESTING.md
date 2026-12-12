@@ -39,6 +39,17 @@ npm run build
 
 Comprueba que la interfaz compila. Firmar exige la extensión de la wallet en el navegador. En esta entrega no se firmó ninguna transacción.
 
+## Evidencia
+
+Lo que sí se puede afirmar sale de pruebas locales o de una consulta pública a un índice. No hay una transacción de CRONK confirmada en Preprod, así que no hay hash de despliegue ni de un escrow real.
+
+- El contrato y la librería se prueban en local con `just test`. Esas pruebas no hablan con Preprod.
+- La integración de punta a punta contra el devnet local queda omitida si no hay indexer. Omitirla no es una prueba aprobada.
+- `npm run build` en `frontend` comprueba que la interfaz compila. No firma una wallet.
+- Una consulta a Koios puede mostrar movimientos de Preview. Esos ADA no están en Preprod y no sirven para esta aplicación.
+
+Para cerrar la prueba real falta un proveedor de Preprod, una wallet de Preprod con ADA de prueba y una operación que la pantalla marque como confirmada en un bloque. El hash de esa transacción es la evidencia. No se inventa antes.
+
 ## Qué no hacer
 
 No borres un test que falla para ver el resultado en verde. No marques una transacción como confirmada si la red no la vio en un bloque.

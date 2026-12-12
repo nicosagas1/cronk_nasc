@@ -1,4 +1,18 @@
-import { blake2bHex } from "blakejs";
+import * as blakeNamespace from "blakejs";
+
+/**
+ * Node ESM only exposes `blake2bHex` on the CommonJS default. Vite also
+ * synthesizes a named export. Either one is the same blake2b-256.
+ */
+function blake2bHex(input: Uint8Array): string {
+  const loaded = blakeNamespace as unknown as {
+    blake2bHex?: (data: Uint8Array, key: undefined, outlen: number) => string;
+    default?: { blake2bHex: (data: Uint8Array, key: undefined, outlen: number) => string };
+  };
+  const hash = loaded.blake2bHex ?? loaded.default?.blake2bHex;
+  if (!hash) throw new Error("No se pudo cargar blake2b.");
+  return hash(input, undefined, 32);
+}
 import {
   deserializeAddress,
   deserializeDatum,
@@ -98,7 +112,7 @@ export function generateCollectionCode(): string {
 
 /** blake2b-256 of the UTF-8 code. Same digest the Aiken validator recomputes. */
 export function paymentCodeHash(code: string): string {
-  return blake2bHex(new TextEncoder().encode(code), undefined, 32);
+  return blake2bHex(new TextEncoder().encode(code));
 }
 
 export type PaymentRule =

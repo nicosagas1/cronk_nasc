@@ -1,6 +1,6 @@
-# CRONK
+# CRONK_NASC
 
-CRONK es un escrow de ADA en Cardano. Alguien bloquea el pago en un contrato. Hasta el vencimiento, el ADA solo puede ir al beneficiario si se cumple la regla del acuerdo. Después, solo puede volver a quien lo depositó. No hay un servidor decidiendo quién cobra: el estado del dinero es el pago en la cadena.
+CRONK es un escrow de ADA en Cardano. Alguien bloquea el pago en un contrato. Hasta el vencimiento, el ADA solo puede ir al beneficiario si se cumple la regla del acuerdo. Después, solo puede volver a quien lo depositó. Ningún servidor decide quién cobra: el estado del dinero es el pago en la cadena.
 
 La idea es simple y, a la vez, exigente. Un pago informal depende de la buena fe de quien tiene las llaves. CRONK escribe las reglas en el ledger para que el importe no se desvíe a otra dirección ni se reescriba el acuerdo a mitad de camino.
 
@@ -17,7 +17,7 @@ Hay dos formas de cobrar antes del vencimiento:
 - **Aprobación.** Quien pagó firma la liberación. Quien cobra no puede forzarla.
 - **Código.** Quien presenta el código correcto cobra, y el ADA sale hacia el beneficiario del acuerdo.
 
-La pantalla separa preparar la transacción, esperar la firma, enviarla, verla en un bloque y, si algo falla, decirlo. No muestra el dinero como liberado antes de esa confirmación.
+La pantalla es una custodia: Dashboard, Crear acuerdo, Mis acuerdos, Libro de operaciones, Expedientes y Red y wallet. Separa el saldo de la wallet del ADA bloqueado en el contrato. Crear un acuerdo tiene cuatro pasos. No muestra el dinero como liberado antes de que la transacción entre en un bloque. El libro y el expediente se pueden descargar en PDF desde el navegador. Ese archivo copia la consulta; no mueve ADA.
 
 La arquitectura, el despliegue, las pruebas y la seguridad están en `docs/` y en [SECURITY.md](SECURITY.md).
 
@@ -38,7 +38,7 @@ Ahí están, entre otros, La Casona de Luisa Parrilla, DON FRANCISCO, Zamberlan 
 - MeshJS, React, TypeScript y Vite, para armar las transacciones y la interfaz.
 - Wallets CIP-30: Lace, Eternl, Nami y Typhon.
 
-No hay backend ni base de datos. La red de trabajo prevista es preprod, con ADA de prueba. No uses fondos reales ni mainnet.
+No hay base de datos. `server/` puede publicar la interfaz y reenviar las consultas a Blockfrost. No firma y no guarda semillas. La red de trabajo es Cardano Pre-production (Preprod), con ADA de prueba.
 
 ## Cómo probarlo
 
@@ -51,22 +51,35 @@ npm install
 npm run dev
 ```
 
-La interfaz abre en `http://127.0.0.1:5173/`.
+`npm run dev` vive en `frontend`. Desde la raíz del repositorio ese script no existe. La interfaz abre en `http://127.0.0.1:5173/`.
 
-La red y el proveedor se configuran en un archivo local, a partir del ejemplo de la interfaz. Ese archivo no se comparte y no lleva semillas ni claves privadas. Las credenciales de una wallet quedan en la extensión, no en este repositorio.
+El proveedor se configura en `frontend/.env`, a partir de `frontend/.env.example`. `VITE_PROVIDER_URL` queda en `/blockfrost`. La clave va en `BLOCKFROST_PROJECT_ID`, que no lleva prefijo `VITE_` y no entra al JavaScript. La red queda fija en Preprod: Preview, Mainnet y un indexer local se rechazan. Ese archivo no se comparte y no lleva semillas. Las credenciales de una wallet quedan en la extensión, no en este repositorio.
 
-Las pruebas:
+Si la dirección del contrato todavía no recibió ADA, Blockfrost responde que no la encontró. El proxy lo traduce a una lista vacía. El dashboard muestra 0 ADA porque no hay fondos bloqueados.
+
+Para firmar hace falta una wallet CIP-30 en Preprod, con test ADA pedido en el [faucet de Preprod](https://faucet.preprod.play.dev.cardano.org/basic-faucet). El ADA de Preview no sirve. El test ADA se devuelve a `addr_test1vzpwq95z3xyum8vqndgdd9mdnmafh3djcxnc6jemlgdmswcve6tkw`. Esa dirección no es el contrato ni la wallet de quien usa CRONK.
+
+Las pruebas. En PowerShell cada comando va en su propia línea:
 
 ```sh
 just test
-cd frontend && npm run build
+cd frontend
+npm run build
 ```
 
 Qué cubren, y qué todavía depende de una red real, está en [docs/TESTING.md](docs/TESTING.md).
 
 ## Estado
 
-El contrato compila y las pruebas locales pasan. Todavía no hay una transacción confirmada en preprod ni una interfaz publicada. Calcular la dirección del contrato no significa que haya ADA bloqueado.
+El contrato compila. La última corrida registrada del contrato tiene 36 pruebas aprobadas. Off-chain tiene 23, el 12 de diciembre de 2026. Blockfrost de Preprod ya respondió el genesis (network magic `1`). La dirección del contrato no tiene UTxOs. La wallet CIP-30 está en la interfaz, pero en esta máquina no había extensión: no se firmó. Todavía no hay una transacción de CRONK confirmada en un bloque.
+
+`node server/index.mjs` publica la interfaz ya compilada y reenvía `/blockfrost`. No está desplegado en Render.
+
+CRONK usa solo Cardano Pre-production (Preprod). La configuración no ofrece otra red.
+
+La dirección del script se calcula a partir del validador compilado. No es un despliegue: no se envió ninguna transacción de CRONK a esa dirección y no hay ADA bloqueado.
+
+En Preprod es `addr_test1wq5ctm4trphzt4td00v22427lfw0yd08zf2tf5n9jq49x4ggfnw7q`. El hash del script es `2985eeab186e25d56d7bd8a5555efa5cf235e71254b4d265902a5355`. El identificador CIP-30 de esa red es 0. Preview anuncia el mismo número. Las firmas se habilitan solo cuando el genesis del proveedor es el de Preprod y la dirección de la wallet empieza por `addr_test`.
 
 ## Enlaces
 

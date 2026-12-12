@@ -23,4 +23,4 @@ No borres un test que falla. No tapes un error de tipos. Después de tocar el co
 
 ## Red
 
-No mezcles la red local de pruebas, preprod y mainnet. No documentes una dirección, un identificador o una transacción que no hayas visto confirmarse.
+Esta etapa usa solo Preprod. No configures preview, mainnet ni la red local como red de la aplicación. No documentes una dirección, un identificador o una transacción que no hayas visto confirmarse.

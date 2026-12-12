@@ -155,6 +155,74 @@ export async function listEscrows(
   return decoded;
 }
 
+type OutputRecord = { address?: unknown; consumed_by_tx?: unknown };
+
+/** How outputs of one transaction sit at the script address. Open UTxOs are handled earlier. */
+export function interpretScriptOutputs(
+  outputs: OutputRecord[],
+  scriptAddress: string,
+): "spent" | "unconfirmed" | "other" {
+  const ours = outputs.filter((item) => item.address === scriptAddress);
+  if (ours.length === 0) return "other";
+  const spent = ours.every(
+    (item) => typeof item.consumed_by_tx === "string" && item.consumed_by_tx.length > 0,
+  );
+  return spent ? "spent" : "unconfirmed";
+}
+
+export type EscrowLookup =
+  | { status: "open"; escrow: EscrowUtxo; extra: number }
+  | { status: "spent" }
+  | { status: "unconfirmed" }
+  | { status: "absent" }
+  | { status: "other" };
+
+/**
+ * Rebuilds one agreement from the provider. An open result is a UTxO still at
+ * the script. Anything else is information: it is not a transaction to sign.
+ */
+export async function lookupEscrow(
+  provider: EscrowProvider & { get(url: string): Promise<unknown> },
+  networkId: 0 | 1,
+  txHash: string,
+): Promise<EscrowLookup> {
+  const hash = txHash.trim().toLowerCase();
+  if (!/^[0-9a-f]{64}$/.test(hash)) {
+    throw new Error("El hash tiene que ser 64 caracteres hexadecimales.");
+  }
+  const open = (await listEscrows(provider, networkId)).filter((escrow) => escrow.txHash === hash);
+  if (open.length > 0) {
+    return { status: "open", escrow: open[0]!, extra: open.length - 1 };
+  }
+  let body: unknown;
+  try {
+    body = await provider.get(`txs/${hash}/utxos`);
+  } catch (error) {
+    if (isNotFound(error)) return { status: "absent" };
+    throw new Error(explainTxError(error));
+  }
+  const outputs = readOutputs(body);
+  const kind = interpretScriptOutputs(outputs, escrowScript(networkId).address);
+  if (kind === "other") return { status: "other" };
+  return { status: kind };
+}
+
+function readOutputs(body: unknown): OutputRecord[] {
+  if (typeof body !== "object" || body === null || !("outputs" in body)) return [];
+  const outputs = (body as { outputs?: unknown }).outputs;
+  if (!Array.isArray(outputs)) return [];
+  return outputs.filter((item): item is OutputRecord => typeof item === "object" && item !== null);
+}
+
+function isNotFound(error: unknown): boolean {
+  if (typeof error === "object" && error !== null && "response" in error) {
+    const status = (error as { response?: { status?: number } }).response?.status;
+    if (status === 404) return true;
+  }
+  const message = error instanceof Error ? error.message : "";
+  return /\b404\b|not found/i.test(message);
+}
+
 export class EscrowContract {
   private readonly provider: EscrowProvider;
   private readonly wallet: TxWallet;

@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: cronk-nasc
+    runtime: node
+    plan: free
+    buildCommand: npm install --prefix off-chain && npm run build --prefix off-chain && npm install --prefix frontend && npm run build --prefix frontend
+    startCommand: node server/index.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: BLOCKFROST_BASE_URL
+        value: https://cardano-preprod.blockfrost.io/api/v0
+      - key: BLOCKFROST_PROJECT_ID
+        sync: false

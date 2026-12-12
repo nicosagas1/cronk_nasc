@@ -10,7 +10,7 @@ Dos personas acuerdan un pago. El depositante bloquea ADA en la dirección del s
 
 Antes del vencimiento el ADA sale solo hacia el beneficiario, y solo si se cumple la regla. A partir del vencimiento el ADA vuelve solo al depositante, y solo si el depositante autoriza el reembolso.
 
-No hay árbitro, comisión, token propio, stablecoin, backend, base de datos ni IPFS. El estado de los fondos es el UTxO.
+No hay árbitro, comisión, token propio, stablecoin, base de datos ni IPFS. El estado de los fondos es el UTxO. `server/` puede publicar la interfaz y reenviar Blockfrost. No decide un cobro y no firma.
 
 ## Reglas de cobro
 
@@ -61,12 +61,12 @@ Salen del hash double-CBOR. El test `off-chain/src/contract.test.ts` los fija. N
 | Dato | Valor |
 | --- | --- |
 | Hash del script | `2985eeab186e25d56d7bd8a5555efa5cf235e71254b4d265902a5355` |
-| Dirección enterprise en preview y preprod | `addr_test1wq5ctm4trphzt4td00v22427lfw0yd08zf2tf5n9jq49x4ggfnw7q` |
-| Dirección enterprise en mainnet | `addr1wy5ctm4trphzt4td00v22427lfw0yd08zf2tf5n9jq49x4gnp8j39` |
+| Dirección enterprise en Preprod | `addr_test1wq5ctm4trphzt4td00v22427lfw0yd08zf2tf5n9jq49x4ggfnw7q` |
+| Faucet de Preprod, solo para devolver test ADA | `addr_test1vzpwq95z3xyum8vqndgdd9mdnmafh3djcxnc6jemlgdmswcve6tkw` |
 | Policy id | No existe. Es un validador de gasto. |
 | Transacción de despliegue | Ninguna. No se envió. |
 
-Preview y preprod comparten el identificador de red 0, por eso la dirección de prueba es la misma. Mainnet usa el identificador 1. CIP-30 no distingue preview de preprod. Este hash reemplaza al anterior `5d27da64836b0d7ea7eaf878a1bd1d8bd3cb973f5beafa272a696634`: el validador pasó a exigir 16 bytes en el código de cobro. La dirección vieja, `addr_test1wpwj0knysd4s6l48atu83gdark9a8juh8ad747389f5kvdqnkj7nl`, no es este contrato. Los UTxO de una dirección anterior no se mueven solos.
+La aplicación solo abre Preprod. La dirección del script es enterprise, identificador de red 0. Preview anuncia el mismo identificador; no hay configuración para conectarse ahí. La dirección del faucet no es la del contrato ni la de la wallet. Este hash reemplaza al anterior `5d27da64836b0d7ea7eaf878a1bd1d8bd3cb973f5beafa272a696634`: el validador pasó a exigir 16 bytes en el código de cobro. La dirección vieja, `addr_test1wpwj0knysd4s6l48atu83gdark9a8juh8ad747389f5kvdqnkj7nl`, no es este contrato. Los UTxO de una dirección anterior no se mueven solos.
 
 El script no está parametrizado. Todos los acuerdos de esta versión comparten una dirección. Cada pago es un UTxO distinto, con su propio datum.
 
@@ -74,9 +74,13 @@ El script no está parametrizado. Todos los acuerdos de esta versión comparten 
 
 ```text
 frontend (React 19, TypeScript, Vite 6)
+    pide /blockfrost
     importa el paquete cronk-off-chain
         MeshJS @meshsdk/core 2.0.1
-        lee UTxOs y envía transacciones
+        lee UTxOs y arma transacciones
+server
+    agrega el encabezado project_id y reenvía a Blockfrost de Preprod
+    no firma
 on-chain (Aiken v1.1.24, stdlib v4.0.0, Plutus V3)
     validators/escrow.ak
     lib/cronk/rules.ak
@@ -84,9 +88,9 @@ on-chain (Aiken v1.1.24, stdlib v4.0.0, Plutus V3)
 blueprint/plutus.json
 ```
 
-El frontend no importa `on-chain/`. El paquete off-chain lleva el blueprint. Vite sustituye `crypto` y `stream` de Node con `vite-plugin-node-polyfills` porque Mesh los importa. El servidor de desarrollo escucha en `127.0.0.1:5173`.
+El frontend no importa `on-chain/`. El paquete off-chain lleva el blueprint. Vite sustituye `crypto` y `stream` de Node con `vite-plugin-node-polyfills` porque Mesh los importa. En desarrollo, Vite escucha en `127.0.0.1:5173` y hace el mismo reenvío. `server/index.mjs` hace ese reenvío cuando la interfaz se publica. La clave no va en el JavaScript.
 
-No hay backend. `localStorage` (`cronk.txs.v1`) guarda el hash, el tipo de operación, la red si se conocía y si el proveedor ya la vio en un bloque. No guarda la semilla ni el código de cobro. Esa lista no mueve fondos. Un UTxO gastado desaparece de la consulta al script. Si el pago que estaba abierto ya no está, la pantalla avisa que otra transacción pudo consumirlo.
+`localStorage` (`cronk.txs.v1`) guarda, solo en este navegador, el hash, el tipo de operación, la red si se conocía y si el proveedor ya la vio en un bloque. No es un registro compartido entre usuarios. No guarda la semilla ni el código de cobro. Esa lista no mueve fondos. Los acuerdos abiertos se reconstruyen desde los UTxO del contrato. Un UTxO gastado desaparece de esa consulta. Si el pago que estaba abierto ya no está, la pantalla avisa que otra transacción pudo consumirlo.
 
 `spec/giftcard.md` es el ejemplo del scaffold. No describe CRONK. La especificación del protocolo está en `spec/escrow.md`.
 
@@ -125,23 +129,25 @@ npx tsx src/cli.ts refund <tx-hash> <indice>
 npx tsx src/cli.ts list
 ```
 
-Imprime «enviada, todavía sin confirmar» y, si el proveedor ve el bloque, «confirmada». La semilla del CLI vive en `off-chain/.env.local`, que está en `.gitignore`. El navegador no la lee.
+`list`, `status` y `address` no piden semilla. `list` usa `BLOCKFROST_PROJECT_ID` de `frontend/.env` o de `off-chain/.env.local`. El 12 de diciembre de 2026 esa consulta respondió que no hay escrows en la dirección del script. Crear, liberar, cobrar y reembolsar imprimen «enviada, todavía sin confirmar» y, si el proveedor ve el bloque, «confirmada». Sin `MNEMONIC` se niegan a firmar y no imprimen una semilla. La semilla vive en `off-chain/.env.local`, que está en `.gitignore`. El navegador no la lee.
 
 ## Interfaz
 
-Tema oscuro, azul marino y violeta. Barra lateral en computadora. En el celular la barra se abre desde el menú y las secciones quedan en una barra inferior. En tablet el formulario y la lista se apilan.
+Tema oscuro de custodia. La menta marca el ADA del contrato y el cian el saldo de la wallet. Barra lateral en computadora: Dashboard, Crear acuerdo, Mis acuerdos, Libro de operaciones, Expedientes y Red y wallet. En el celular hay una barra inferior. El libro y cada expediente se descargan como PDF armado en el navegador. El PDF no mueve fondos. Si el UTxO sigue en el contrato, el PDF dice que el bloqueo ya estaba en un bloque y que el contrato todavía no lo gastó.
 
-**Inicio.** Título, las dos salidas posibles del ADA, y cinco números. Pendientes y ADA bloqueados salen de los UTxO del contrato. Si no hay proveedor, esos dos muestran un guion, no un cero. Creados, liberados y reembolsados salen del historial de este navegador y solo cuentan lo confirmado en un bloque. Debajo, el formulario y la lista van lado a lado en el escritorio. El detalle aparece al elegir una fila. Si no hay fila, el detalle pide elegir un pago.
+**Dashboard.** El saldo de la wallet y el ADA bloqueado en el contrato son cifras distintas. Si no hay consulta válida, el bloqueado muestra un guion, no un cero. Liberados, reembolsados y pendientes de confirmación salen de `localStorage` de este navegador y están aparte de los acuerdos de la cadena.
 
-**Crear Escrow.** La misma ficha, a pantalla completa. Primero se elige la regla. Después importe, beneficiario, vencimiento y el código o el texto. En un pago con código hay un botón que genera 128 bits. Revisar y firmar solo se habilita si el importe es al menos 2 ADA, `parseParty` acepta la dirección como Shelley, el vencimiento queda al menos un minuto y medio en el futuro, el detalle de una aprobación mide entre 1 y 128 bytes y el código mide entre 16 y 128. Una cadena que solo empieza por `addr` no alcanza: `addr_not_real` muestra «La dirección no es una dirección Shelley válida.» y el botón sigue apagado. El resumen avisa que el código queda público al cobrar. Firmar y bloquear sigue apagado sin wallet en la red configurada. Mesh vuelve a validar la dirección al armar la transacción. Si faltan collateral, ADA para la comisión o el output no llega al mínimo, el error lo dice y no marca la operación como confirmada.
+**Crear acuerdo.** Cuatro pasos: participantes, condiciones, revisión y confirmación. El depositante es la dirección de cambio de la wallet. En un pago con código, el aviso de que el código se publica al cobrar está encima del campo. Revisar solo se habilita si el importe es al menos 2 ADA, la dirección es Shelley, el vencimiento queda al menos un minuto y medio en el futuro, el detalle mide entre 1 y 128 bytes y el código mide entre 16 y 128. Firmar sigue apagado sin wallet de prueba y sin genesis de Preprod.
 
-**Mis Escrows.** Tabla de UTxO todavía bloqueados: hash, importe, beneficiario, vencimiento y estado Pendiente. Actualizar vuelve a consultar. Más abajo, el historial local, marcado como de este navegador, con estado Pendiente o Confirmada. Si una entrada lleva más de tres minutos sin bloque, dice que no está confirmada y que no hay que firmarla de nuevo. Si la red guardada no es la de ahora, dice que no confirma un pago de la red actual. La fecha de creación no está en el datum. El identificador es la transacción que bloqueó el ADA.
+**Mis acuerdos.** La lista sale de los UTxO del contrato, no de `localStorage`. Se puede filtrar por hash, beneficiario, activos o vencimiento, y reconstruir un acuerdo por el hash de la transacción.
 
-**Detalle.** Datum decodificado, direcciones, importe, vencimiento, regla, hash o texto, y dirección del contrato. El estado del UTxO pendiente es que el contrato todavía no lo gastó. Los botones salen de `describeAction`: Liberar a beneficiario, Cobrar con código o Reembolsar. Cada uno queda apagado cuando la wallet, el plazo o la regla no corresponden. En un pago con código hay un campo para el código y el aviso de que otra wallet puede enviarlo y de que el código queda público en la transacción. Cobrar sigue apagado si el texto no mide entre 16 y 128 bytes.
+**Libro.** Historial de este navegador, con búsqueda y filtros. Reconciliar marca una fila solo si el proveedor ya ve el hash dentro de un bloque.
 
-**Configuración.** Red, identificador CIP-30, si el proveedor está configurado, dirección y hash del script. No guarda claves. Avisa de que preview y preprod comparten el identificador 0.
+**Expediente.** Importe, partes, vencimiento, regla, dirección del contrato y hash de creación. La línea de tiempo de un UTxO visible marca creado, enviado y confirmado. La operación que gasta ese UTxO espera su propio bloque. En un acuerdo por código, el campo de cobro no aparece hasta aceptar que el secreto va a quedar público.
 
-**Wallet.** CIP-30 con `BrowserWallet` de Mesh. Detecta las extensiones instaladas. Al pulsar el nombre pide permiso, lee la dirección de cambio, el saldo en ADA y el identificador de red. Si la red no coincide con la de la app, las firmas se deshabilitan. Desconectar olvida la sesión en la página. No hay una llamada estándar para revocar el permiso dentro de la extensión. No se guardan semilla ni clave privada. Lace, Eternl, Nami y Typhon usan esta API cuando la extensión la expone. Typhon puede anunciarse como `typhoncip30`. En este navegador no había extensión: la detección se probó contra la API de Mesh y la firma no se ejecutó.
+**Red y wallet.** La red mostrada es Preprod y no se puede cambiar. Muestra si el proveedor está configurado, la dirección y el hash del script, y la dirección del faucet solo como referencia para devolver test ADA. No guarda claves. «Lista para firmar» exige genesis de Preprod, identificador CIP-30 `0` y una dirección `addr_test`.
+
+**Wallet.** CIP-30 con `BrowserWallet` de Mesh. Detecta las extensiones instaladas. Al pulsar el nombre pide permiso, lee la dirección de cambio, el saldo en ADA y el identificador de red. Mainnet, o una dirección que no empieza por `addr_test`, no deja sesión. El identificador `0` también lo anuncia Preview: sin el genesis de Preprod no se firma. Desconectar olvida la sesión en la página. No se guardan semilla ni clave privada. Lace, Eternl, Nami y Typhon usan esta API cuando la extensión la expone. En las pruebas de esta máquina no había extensión: no se firmó.
 
 ## Entorno
 
@@ -149,14 +155,14 @@ Tres archivos de ejemplo. No se mezclan.
 
 | Archivo | Para qué |
 | --- | --- |
-| `.env` de la raíz | Seam que dejó cardano-init. Hoy dice `CARDANO_NETWORK=preview` y el indexer está vacío. Sin secretos. |
-| `.env.example` de la raíz | El ejemplo documentado para el primer uso público: `CARDANO_NETWORK=preprod`. No hay que mezclar ese valor con una clave de preview, ni el `.env` de preview con una clave de preprod. |
-| `off-chain/.env.example` | `DEMETER_API_KEY` y `MNEMONIC`. Se copia a `off-chain/.env.local`. La clave tiene que ser Blockfrost o un endpoint compatible. |
-| `frontend/.env.example` | `VITE_CARDANO_NETWORK=preprod` y un solo dato de proveedor. Se copia a `frontend/.env`. Ninguna variable `VITE_` lleva semilla ni clave privada. |
+| `.env` de la raíz | `CARDANO_NETWORK=preprod`. El indexer está vacío. Otro valor de red se rechaza. Sin secretos. |
+| `.env.example` de la raíz | El ejemplo documentado: `CARDANO_NETWORK=preprod`. No hay una opción de preview, mainnet ni devnet. |
+| `off-chain/.env.example` | `BLOCKFROST_PROJECT_ID`, `BLOCKFROST_BASE_URL`, `DEMETER_API_KEY` opcional y `MNEMONIC` para firmar. Se copia a `off-chain/.env.local`. |
+| `frontend/.env.example` | `VITE_CARDANO_NETWORK=preprod`, `VITE_PROVIDER_URL=/blockfrost` y `BLOCKFROST_PROJECT_ID` vacío. Se copia a `frontend/.env`. Ninguna variable `VITE_` lleva la clave ni una semilla. |
 
-`providerFromPublicConfig` rechaza un `INDEXER_URL` si la red no es `devnet`, y rechaza indicar a la vez el endpoint y el identificador de proyecto. El proveedor público es `BlockfrostProvider`: un identificador de proyecto o una URL Blockfrost-compatible, como la de Demeter. `@meshsdk/core` 2.0.1 no trae cliente de Koios. Una URL de Koios no sirve en `VITE_PROVIDER_URL`.
+El navegador llama a `/blockfrost`. Vite, en desarrollo, y `server/index.mjs`, al publicar, agregan el encabezado `project_id` y hablan con `https://cardano-preprod.blockfrost.io/api/v0`. `@meshsdk/core` 2.0.1 no trae cliente de Koios. Una URL de Koios no reemplaza esa base.
 
-La interfaz, sin `frontend/.env`, arranca en preprod y muestra que falta el proveedor. En ese estado no consulta la dirección del contrato. Pendientes y ADA bloqueados muestran un guion.
+Si `VITE_PROVIDER_URL` no es `/blockfrost`, o si `VITE_PROJECT_ID` tiene valor, la interfaz no consulta el contrato. En ese estado el ADA bloqueado muestra un guion.
 
 ## Cómo se ejecuta
 
@@ -177,8 +183,8 @@ npm run dev
 
 `just test` ejecutó el contrato y Mesh.
 
-- Aiken: 36 pruebas, 36 pasaron, 0 fallaron. Incluyen liberación válida, reembolso válido, cobro por código sin firma del pagador, código de menos de 16 bytes, destino incorrecto, importe incorrecto, datum distinto, firma ausente, plazos y redeemers inválidos. Los casos negativos están escritos como `test … fail`.
-- Vitest: 18 pasaron. Cubren la dirección, el hash double-CBOR, el datum, las ventanas de liberación, cobro y reembolso, el código aleatorio, el mínimo de ADA calculado, los milisegundos que se le pasan a Mesh, el rechazo de una dirección que no es Shelley, las configuraciones contradictorias del proveedor, los textos de fase y los errores de collateral, firma rechazada y espera larga.
+- Aiken: la última corrida registrada del contrato fue 36 pruebas, 36 pasaron, 0 fallaron. No se volvió a ejecutar al conectar Blockfrost. Incluyen liberación válida, reembolso válido, cobro por código sin firma del pagador, código de menos de 16 bytes, destino incorrecto, importe incorrecto, datum distinto, firma ausente, plazos y redeemers inválidos. Los casos negativos están escritos como `test … fail`.
+- Vitest, el 12 de diciembre de 2026: `off-chain/src/contract.test.ts`, 23 pasaron. Cubren la dirección, el hash double-CBOR, el datum, las ventanas de liberación, cobro y reembolso, el código aleatorio, el mínimo de ADA, el rechazo de Preview y Mainnet, el genesis de Preprod y los textos de fase.
 - Integración con devnet: 1 prueba omitida. No hay `INDEXER_URL`. No es un resultado aprobado. Yaci DevKit 0.12 corre en Linux x64 y macOS arm64. En esta máquina no hay Docker, WSL no tiene distribución y no se instaló Yaci. No se simuló la transacción. `CARDANO_INIT_REQUIRE_DEVNET` no estaba definido.
 - Frontend: `npm run build` terminó bien (`tsc` y Vite). El aviso de chunks grandes viene de Mesh. La firma CIP-30 no se hizo: no había extensión.
 
@@ -189,13 +195,13 @@ No hay suite automática de interfaz. En el navegador de desarrollo se cargó `h
 ## Qué falta para una prueba en Preprod
 
 1. Copiar `frontend/.env.example` a `frontend/.env`.
-2. Dejar `VITE_CARDANO_NETWORK=preprod` y `VITE_INDEXER_URL` vacío.
-3. Rellenar solo `VITE_PROJECT_ID` de un proyecto Blockfrost de preprod, o solo `VITE_PROVIDER_URL`.
+2. Dejar `VITE_CARDANO_NETWORK=preprod` y `VITE_INDEXER_URL` vacío. Otro valor de red se rechaza.
+3. Dejar `VITE_PROVIDER_URL=/blockfrost` y poner la clave solo en `BLOCKFROST_PROJECT_ID`, no en una variable `VITE_`.
 4. `npm run dev` en `frontend`.
 5. Conectar una wallet de preprod con ADA de testnet.
 6. Crear el escrow, copiar el código si la regla es código, y esperar la palabra confirmada.
 
-Esa transacción, ya dentro de un bloque, es el primer ancla real. Su hash se lee de la interfaz o del proveedor. No se inventa aquí. El CLI puede hacer lo mismo con `DEMETER_API_KEY` y `MNEMONIC` de prueba en `off-chain/.env.local`.
+Esa transacción, ya dentro de un bloque, es el primer ancla real. Su hash se lee de la interfaz o del proveedor. No se inventa aquí. El CLI puede firmar lo mismo si `off-chain/.env.local` tiene `MNEMONIC` de una wallet de prueba de Preprod. `list` ya consulta Blockfrost sin esa semilla.
 
 Mainnet no se usa. El código sabe calcular su dirección. No hay que probarlo con fondos reales.
 
@@ -210,9 +216,9 @@ Mainnet no se usa. El código sabe calcular su dirección. No hay que probarlo c
 - Dos personas pueden intentar gastar el mismo UTxO. Entra una transacción. La otra falla y hay que volver a consultar.
 - El datum es público: direcciones, importe, vencimiento, el texto de una aprobación o el hash del código. El código en claro aparece solo cuando alguien lo presenta para cobrar.
 - No hay tesorería ni actualización del script. Cambiar el validador crea otra dirección.
-- No hay frontend publicado ni transacción de preprod.
+- No hay un servicio publicado en Render ni una transacción de CRONK en Preprod. `render.yaml` describe el arranque. La clave se carga en el panel.
 - El pitch de `docs/PITCH.md` y `docs/PITCH.pdf` se titula CRONK - NASC. Describe un modelo comercial futuro. El validador de esta versión no cobra comisión.
-- El README está en inglés. El resto de la documentación de producto sigue en español.
+- El README y el resto de la documentación de producto están en español.
 
 ## Dónde está cada cosa
 
@@ -230,6 +236,8 @@ off-chain/src/cli.ts               línea de comandos
 frontend/src/App.tsx               interfaz
 frontend/src/styles.css            tema
 frontend/src/history.ts            historial local
+server/index.mjs                   publica la interfaz y reenvía Blockfrost
+render.yaml                        descripción del servicio, sin la clave
 docs/ARCHITECTURE.md
 docs/DEPLOYMENT.md
 docs/TESTING.md
@@ -237,5 +245,5 @@ docs/PITCH.md                      pitch CRONK - NASC
 docs/PITCH.pdf                     la misma nota, para imprimir
 SECURITY.md
 spec/escrow.md
-README.md                          descripción del producto, en inglés
+README.md                          descripción del producto
 ```

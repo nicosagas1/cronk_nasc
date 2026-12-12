@@ -11,10 +11,11 @@ import {
   TxBuildError,
 } from "@meshsdk/core";
 
-import { getBundledSpendValidator, hasBundledBlueprint, EscrowContract, describeAction, refundWindow, releaseValidUntil } from "./contract.js";
-import { providerFromPublicConfig } from "./chain.js";
+import { getBundledSpendValidator, hasBundledBlueprint, EscrowContract, describeAction, interpretScriptOutputs, refundWindow, releaseValidUntil } from "./contract.js";
+import { assertPreprodProvider, PREPROD_FAUCET_RETURN_ADDRESS, PREPROD_NETWORK_MAGIC, PREPROD_SYSTEM_START, providerFromPublicConfig, providerSeesTransaction } from "./chain.js";
+import { loadEnv } from "./node.js";
 import { explainTxError } from "./errors.js";
-import { localTxNote, phaseCopy } from "./phase.js";
+import { classifyFailure, localTxNote, phaseCopy } from "./phase.js";
 import {
   approvalRule,
   assertLockCoversMinimum,
@@ -167,7 +168,137 @@ describe("Addresses and provider config", () => {
     ).toThrow(/no los dos/);
     expect(() => providerFromPublicConfig({ network: "preprod" })).toThrow(/Falta el endpoint/);
     expect(providerFromPublicConfig({ network: "preprod", projectId: "preprodABC" }).kind).toBe("blockfrost");
-    expect(providerFromPublicConfig({ network: "devnet", indexerUrl: "http://localhost:8080" }).kind).toBe("yaci");
+    expect(() => providerFromPublicConfig({ network: "preprod", projectId: "previewABC" })).toThrow(/Preprod/);
+    expect(() => providerFromPublicConfig({ network: "preprod", projectId: "mainnetABC" })).toThrow(/Preprod/);
+    expect(() =>
+      providerFromPublicConfig({
+        network: "preprod",
+        providerUrl: "https://cardano-preview.blockfrost.io/api/v0",
+      }),
+    ).toThrow(/Preprod/);
+    expect(
+      providerFromPublicConfig({
+        network: "preprod",
+        providerUrl: "https://cardano-preprod.blockfrost.io/api/v0",
+      }).kind,
+    ).toBe("blockfrost");
+    expect(providerFromPublicConfig({ network: "preprod", providerUrl: "/blockfrost" }).endpoint).toBe(
+      "/blockfrost",
+    );
+    expect(() =>
+      providerFromPublicConfig({ network: "preprod", providerUrl: "http://127.0.0.1:5173/blockfrost" }),
+    ).toThrow(/Preprod/);
+    expect(() => providerFromPublicConfig({ network: "devnet", indexerUrl: "http://localhost:8080" })).toThrow(/Preprod/);
+    expect(() => providerFromPublicConfig({ network: "preview", projectId: "previewABC" })).toThrow(/Preprod/);
+    expect(() => providerFromPublicConfig({ network: "mainnet", projectId: "mainnetABC" })).toThrow(/Preprod/);
+  });
+
+  it("accepts only the Preprod genesis and keeps signatures off otherwise", async () => {
+    const preprod = {
+      get: async () => ({ network_magic: PREPROD_NETWORK_MAGIC, system_start: PREPROD_SYSTEM_START }),
+    };
+    await expect(assertPreprodProvider(preprod)).resolves.toBeUndefined();
+    await expect(
+      assertPreprodProvider({ get: async () => ({ network_magic: 2, system_start: 1_666_656_000 }) }),
+    ).rejects.toThrow(/Preview/);
+    await expect(
+      assertPreprodProvider({ get: async () => ({ network_magic: 764_824_073, system_start: 1_506_203_091 }) }),
+    ).rejects.toThrow(/Mainnet/);
+    await expect(
+      assertPreprodProvider({ get: async () => ({ network_magic: 1, system_start: 1_666_656_000 }) }),
+    ).rejects.toThrow(/no es el de Preprod/);
+    await expect(assertPreprodProvider({ get: async () => { throw new Error("down"); } })).rejects.toThrow(/no respondió/);
+    expect(classifyFailure(new Error("El proveedor no respondió."))).toMatchObject({ state: "provider-down" });
+    expect(classifyFailure(new Error("El proveedor respondió con el genesis de Preview."))).toMatchObject({
+      state: "network-unverified",
+    });
+  });
+
+  it("reads a spent script output without turning it into a signable escrow", () => {
+    const address = "addr_test1script";
+    expect(interpretScriptOutputs([{ address, consumed_by_tx: "aa".repeat(32) }], address)).toBe("spent");
+    expect(interpretScriptOutputs([{ address, consumed_by_tx: null }], address)).toBe("unconfirmed");
+    expect(interpretScriptOutputs([{ address: "addr_test1other" }], address)).toBe("other");
+  });
+
+  it("does not treat a missing transaction as confirmed", async () => {
+    const provider = { get: async () => { throw new Error("404"); } };
+    await expect(providerSeesTransaction(provider, "ab".repeat(32))).resolves.toBe(false);
+    await expect(
+      providerSeesTransaction({ get: async () => ({ block: "abc" }) }, "ab".repeat(32)),
+    ).resolves.toBe(true);
+  });
+
+  it("keeps the environment on preprod", () => {
+    const previousNetwork = process.env.CARDANO_NETWORK;
+    const previousIndexer = process.env.INDEXER_URL;
+    try {
+      process.env.CARDANO_NETWORK = "preview";
+      delete process.env.INDEXER_URL;
+      const preview = loadEnv();
+      expect(preview.ok).toBe(false);
+      if (!preview.ok) expect(preview.missing.join(" ")).toMatch(/preprod/);
+
+      process.env.CARDANO_NETWORK = "mainnet";
+      const mainnet = loadEnv();
+      expect(mainnet.ok).toBe(false);
+      if (!mainnet.ok) expect(mainnet.missing.join(" ")).toMatch(/preprod/);
+
+      process.env.CARDANO_NETWORK = "preprod";
+      process.env.INDEXER_URL = "http://localhost:8080/api/v1/";
+      const local = loadEnv();
+      expect(local.ok).toBe(false);
+      if (!local.ok) expect(local.missing.join(" ")).toMatch(/INDEXER_URL/);
+    } finally {
+      if (previousNetwork === undefined) delete process.env.CARDANO_NETWORK;
+      else process.env.CARDANO_NETWORK = previousNetwork;
+      if (previousIndexer === undefined) delete process.env.INDEXER_URL;
+      else process.env.INDEXER_URL = previousIndexer;
+    }
+  });
+
+  it("uses a Preprod Blockfrost project id without a Demeter key", () => {
+    const previous = {
+      id: process.env.BLOCKFROST_PROJECT_ID,
+      base: process.env.BLOCKFROST_BASE_URL,
+      demeter: process.env.DEMETER_API_KEY,
+      mnemonic: process.env.MNEMONIC,
+      network: process.env.CARDANO_NETWORK,
+      indexer: process.env.INDEXER_URL,
+    };
+    try {
+      process.env.CARDANO_NETWORK = "preprod";
+      delete process.env.INDEXER_URL;
+      delete process.env.DEMETER_API_KEY;
+      process.env.BLOCKFROST_BASE_URL = "https://cardano-preprod.blockfrost.io/api/v0";
+      process.env.BLOCKFROST_PROJECT_ID = "preprodExampleProjectId";
+      process.env.MNEMONIC = "word ".repeat(24).trim();
+      const ready = loadEnv([]);
+      expect(ready.ok).toBe(true);
+      if (ready.ok) expect(ready.env.provider.endpoint).toBe("preprodExampleProjectId");
+
+      delete process.env.MNEMONIC;
+      const unsigned = loadEnv([]);
+      expect(unsigned.ok).toBe(false);
+
+      process.env.MNEMONIC = "word ".repeat(24).trim();
+      process.env.BLOCKFROST_PROJECT_ID = "mainnetExampleProjectId";
+      const mainnetKey = loadEnv([]);
+      expect(mainnetKey.ok).toBe(false);
+      if (!mainnetKey.ok) expect(mainnetKey.missing.join(" ")).toMatch(/Preprod/);
+    } finally {
+      for (const [key, value] of Object.entries({
+        BLOCKFROST_PROJECT_ID: previous.id,
+        BLOCKFROST_BASE_URL: previous.base,
+        DEMETER_API_KEY: previous.demeter,
+        MNEMONIC: previous.mnemonic,
+        CARDANO_NETWORK: previous.network,
+        INDEXER_URL: previous.indexer,
+      })) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
   });
 });
 
@@ -231,6 +362,10 @@ describe("Collection code and ledger minimum", () => {
     });
     expect(explainTxError(error)).toMatch(/collateral/);
     expect(explainTxError(new Error("User declined"))).toMatch(/rechazó/);
+    expect(classifyFailure(new Error("User declined")).state).toBe("tx-rejected");
+    expect(classifyFailure(new Error("Pasó el tiempo de espera y no está confirmada.")).state).toBe("tx-unconfirmed");
+    expect(classifyFailure(new Error("Ese UTxO ya no está disponible.")).state).toBe("utxo-spent");
+    expect(classifyFailure(new Error("La liberación solo puede enviarse con margen antes del vencimiento.")).state).toBe("deadline");
     expect(localTxNote({ confirmed: false, at: 0 }, 180_000)).toMatch(/No está confirmada/);
     expect(localTxNote({ confirmed: true, at: 0, network: "preview" }, 1, "preprod")).toMatch(/otra red/);
   });
@@ -263,6 +398,10 @@ describe("Escrow script", () => {
     expect(preview.address).toBe(
       "addr_test1wq5ctm4trphzt4td00v22427lfw0yd08zf2tf5n9jq49x4ggfnw7q",
     );
+    expect(PREPROD_FAUCET_RETURN_ADDRESS).toBe(
+      "addr_test1vzpwq95z3xyum8vqndgdd9mdnmafh3djcxnc6jemlgdmswcve6tkw",
+    );
+    expect(PREPROD_FAUCET_RETURN_ADDRESS).not.toBe(preview.address);
     expect(mainnet.address).toBe(
       "addr1wy5ctm4trphzt4td00v22427lfw0yd08zf2tf5n9jq49x4gnp8j39",
     );

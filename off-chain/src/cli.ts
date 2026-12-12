@@ -1,11 +1,12 @@
-import { networkIdOf } from "./chain.js";
+import { assertPreprodProvider, createProvider, PREPROD_FAUCET_RETURN_ADDRESS } from "./chain.js";
 import {
   EscrowContract,
   getBundledSpendValidator,
   hasBundledBlueprint,
+  listEscrows,
 } from "./contract.js";
 import { approvalRule, codeRule } from "./datum.js";
-import { createEscrowContractFromEnv, loadEnv, topupOnDevnet } from "./node.js";
+import { blockfrostEndpointFromEnv, createEscrowContractFromEnv, loadEnv } from "./node.js";
 
 function printStatus(): void {
   if (!hasBundledBlueprint()) {
@@ -18,9 +19,12 @@ function printStatus(): void {
   console.log(`  hash: ${hash ?? "(el blueprint no trae hash)"}`);
   console.log(`  código: ${compiledCode.length} caracteres hex`);
   console.log("");
+  console.log("Red configurada: preprod");
+  console.log(
+    `Devolver test ADA al faucet (no es el contrato ni la wallet): ${PREPROD_FAUCET_RETURN_ADDRESS}`,
+  );
   const env = loadEnv();
   if (env.ok) {
-    console.log(`Red configurada: ${env.env.network}`);
     console.log("Comandos:");
     console.log("  npx tsx src/cli.ts address");
     console.log("  npx tsx src/cli.ts create approval <beneficiario> <lovelace> <deadline-ms> <detalle>");
@@ -53,22 +57,23 @@ async function printAddresses(): Promise<void> {
   }
   const { compiledCode, hash } = getBundledSpendValidator();
   console.log(`script hash: ${hash}`);
-  for (const network of ["preprod", "preview", "mainnet"] as const) {
-    const contract = new EscrowContract({
-      provider: undefined as never,
-      wallet: undefined as never,
-      network,
-      networkId: networkIdOf(network),
-    });
-    const script = contract.getScript();
-    if (hash !== undefined && script.hash !== hash) {
-      throw new Error("El hash derivado no coincide con el blueprint.");
-    }
-    if (script.code !== compiledCode) {
-      throw new Error("El código derivado no coincide con el blueprint.");
-    }
-    console.log(`${network}: ${script.address}`);
+  const contract = new EscrowContract({
+    provider: undefined as never,
+    wallet: undefined as never,
+    network: "preprod",
+    networkId: 0,
+  });
+  const script = contract.getScript();
+  if (hash !== undefined && script.hash !== hash) {
+    throw new Error("El hash derivado no coincide con el blueprint.");
   }
+  if (script.code !== compiledCode) {
+    throw new Error("El código derivado no coincide con el blueprint.");
+  }
+  console.log(`preprod: ${script.address}`);
+  console.log(
+    `Devolver test ADA al faucet (no es el contrato ni la wallet): ${PREPROD_FAUCET_RETURN_ADDRESS}`,
+  );
 }
 
 async function create(
@@ -79,11 +84,7 @@ async function create(
   text: string,
 ): Promise<void> {
   const env = requireEnv();
-  const { contract, wallet, provider } = await createEscrowContractFromEnv({ env });
-  const address = await wallet.getChangeAddress();
-  if (await topupOnDevnet(provider, address, "10000")) {
-    console.log(`Fondeada ${address.slice(0, 24)}… desde el faucet del devnet.`);
-  }
+  const { contract } = await createEscrowContractFromEnv({ env });
   const rule =
     kind === "code" ? codeRule(text) : kind === "approval" ? approvalRule(text) : undefined;
   if (!rule) throw new Error("el tipo de pago es approval o code");
@@ -126,9 +127,12 @@ async function spend(action: "release" | "refund", txHash: string, indexRaw: str
 }
 
 async function list(): Promise<void> {
-  const env = requireEnv();
-  const { contract } = await createEscrowContractFromEnv({ env });
-  const rows = await contract.list();
+  loadEnv();
+  const endpoint = blockfrostEndpointFromEnv();
+  if (!endpoint.ok) throw new Error(endpoint.message);
+  const provider = createProvider({ kind: "blockfrost", endpoint: endpoint.endpoint });
+  await assertPreprodProvider(provider);
+  const rows = await listEscrows(provider, 0);
   if (rows.length === 0) {
     console.log("No hay escrows en la dirección del script.");
     return;
